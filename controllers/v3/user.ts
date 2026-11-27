@@ -35,7 +35,9 @@ export const create_user = async (
       throw createHttpError(400, error);
     }
 
-    const { password, email_address, username, display_name } = properties;
+    const { password, display_name } = properties;
+    const email_address = properties.email_address?.toLowerCase();
+    const username = properties.username?.toLowerCase();
 
     const password_hashed = await hash_password(password);
 
@@ -132,7 +134,7 @@ export const get_users = async (req: Request, res: Response, next: NextFunction)
     throw createHttpError(400, `Filters cannot be arrays`);
 
   const identifiersQueryArgs = userQueryIdentifierFields
-    .map((f) => `user.${f} IN $identifiers`)
+    .map((f) => `lower(user.${f}) IN [id IN $identifiers | lower(id)]`)
     .join(" OR ");
 
   const identifiersQuery = `AND (${identifiersQueryArgs})`;

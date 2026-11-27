@@ -17,12 +17,12 @@ export const get_current_user_id = (res: Response) => {
 
 // When user_id is passed in routes such as /users/:user_id
 export const user_query = ` MATCH (user:User) WHERE ${userQueryIdentifierFields
-  .map((f) => `user.${f} = $identifier`)
+  .map((f) => `lower(user.${f}) = lower($identifier)`)
   .join(" OR ")}`;
 
 // Used to query users during login
 export const login_user_query = ` MATCH (user:User) WHERE ${loginIdentifierFields
-  .map((f) => `user.${f} = $identifier`)
+  .map((f) => `lower(user.${f}) = lower($identifier)`)
   .join(" OR ")}`;
 
 export const register_last_login = async (user: any) => {

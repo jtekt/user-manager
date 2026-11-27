@@ -73,7 +73,7 @@ export const login = async (
   try {
     // Input parsing
     const { username, email_address, email, identifier, password } = req.body;
-    const userIdentifier = username || email_address || email || identifier;
+    const userIdentifier = (username || email_address || email || identifier)?.toLowerCase();
 
     if (!userIdentifier) throw createHttpError(400, `Missing user identifier`);
     if (!password) throw createHttpError(400, `Missing password`);
@@ -145,7 +145,7 @@ const authenticateOidcToken = async (token: string, kid: string) => {
   if (!user) {
     const query = `
       MATCH (user:User)
-      WHERE user.${OIDC_IDENTIFIER_FIELD} = $identifier  
+      WHERE lower(user.${OIDC_IDENTIFIER_FIELD}) = lower($identifier)
       RETURN properties(user) as user`;
 
     user = await get_auth_user(query, { identifier: oidcIdentifier });
@@ -171,7 +171,7 @@ const authenticateApiKey = async (apiKey: string) => {
   if (!user) {
     const query = `
       MATCH (user:User)
-      WHERE user.${API_KEY_IDENTIFIER_FIELD} = $identifier
+      WHERE lower(user.${API_KEY_IDENTIFIER_FIELD}) = lower($identifier)
       RETURN properties(user) as user`;
     user = await get_auth_user(query, { identifier: user_id.toString() });
     setUserInCache(user, API_KEY_IDENTIFIER_FIELD);
