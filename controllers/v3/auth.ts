@@ -1,6 +1,7 @@
 import createHttpError from "http-errors";
 import { compare_password } from "../../utils/passwords";
 import {
+  build_auth_user_query,
   get_auth_user,
   login_user_query,
   register_last_login,
@@ -143,10 +144,7 @@ const authenticateOidcToken = async (token: string, kid: string) => {
   const oidcIdentifier = oidcUser[OIDC_TOKEN_IDENTIFIER_FIELD];
   let user = await getUserFromCache(oidcIdentifier);
   if (!user) {
-    const query = `
-      MATCH (user:User)
-      WHERE lower(user.${OIDC_IDENTIFIER_FIELD}) = lower($identifier)
-      RETURN properties(user) as user`;
+    const query = build_auth_user_query(OIDC_IDENTIFIER_FIELD);
 
     user = await get_auth_user(query, { identifier: oidcIdentifier });
     setUserInCache(user, OIDC_IDENTIFIER_FIELD);
@@ -169,10 +167,7 @@ const authenticateApiKey = async (apiKey: string) => {
 
   let user = await getUserFromCache(user_id);
   if (!user) {
-    const query = `
-      MATCH (user:User)
-      WHERE lower(user.${API_KEY_IDENTIFIER_FIELD}) = lower($identifier)
-      RETURN properties(user) as user`;
+    const query = build_auth_user_query(API_KEY_IDENTIFIER_FIELD);
     user = await get_auth_user(query, { identifier: user_id.toString() });
     setUserInCache(user, API_KEY_IDENTIFIER_FIELD);
   }
