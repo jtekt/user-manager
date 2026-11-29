@@ -25,8 +25,9 @@ export const login_user_query = ` MATCH (user:User) WHERE ${loginIdentifierField
   .map((f) => `lower(user.${f}) = lower($identifier)`)
   .join(" OR ")}`;
 
-export const build_auth_user_query = (field: string) =>
-  `MATCH (user:User) WHERE lower(user.${field}) = lower($identifier) RETURN properties(user) as user`;
+export const build_auth_user_query = (field: string) => {
+  return `MATCH (user:User) WHERE lower(user.${field}) = lower($identifier) RETURN properties(user) as user`;
+};
 
 export const register_last_login = async (user: any) => {
   const session = driver.session();

@@ -22,7 +22,7 @@ export const init = async () => {
 
 export const getUserFromCache = async (user_id: string) => {
   if (!client) return;
-  const userFromCache = await client.get(`user:${user_id.toLowerCase()}`);
+  const userFromCache = await client.get(`user:${String(user_id).toLowerCase()}`);
   if (!userFromCache) return;
   return { ...JSON.parse(userFromCache), cached: true };
 };
@@ -31,7 +31,7 @@ export const setUserInCache = async (user: any, field: string = "_id") => {
   if (!client) return;
   const identifier = user[field];
   if (!identifier) return;
-  await client.set(`user:${identifier.toLowerCase()}`, JSON.stringify(user), {
+  await client.set(`user:${String(identifier).toLowerCase()}`, JSON.stringify(user), {
     EX: 60 * 60 * 12,
   });
 };
@@ -42,7 +42,7 @@ export const removeUserFromCache = (user: any) => {
   return Promise.all(
     userQueryIdentifierFields.map((field) => {
       const identifier = user[field];
-      if (identifier) return client!.del(`user:${identifier.toLowerCase()}`);
+      if (identifier) return client!.del(`user:${String(identifier).toLowerCase()}`);
     })
   );
 };

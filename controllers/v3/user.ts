@@ -288,6 +288,11 @@ export const patch_user = async (
       throw createHttpError(400, error);
     }
 
+    if (properties.email_address)
+      properties.email_address = properties.email_address.toLowerCase();
+    if (properties.username)
+      properties.username = properties.username.toLowerCase();
+
     const query = `
       ${user_query}
       SET user += $properties
