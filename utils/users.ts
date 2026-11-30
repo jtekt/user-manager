@@ -25,7 +25,6 @@ export const login_user_query = ` MATCH (user:User) WHERE ${loginIdentifierField
   .map((f) => `user.${f} = $identifier`)
   .join(" OR ")}`;
 
-
 export const register_last_login = async (user: any) => {
   const session = driver.session();
   const user_id = get_id_of_user(user);
