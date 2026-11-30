@@ -21,19 +21,25 @@ export const init = async () => {
 };
 
 export const getUserFromCache = async (user_id: string) => {
-  if (!client) return;
-  const userFromCache = await client.get(`user:${user_id}`);
-  if (!userFromCache) return;
-  return { ...JSON.parse(userFromCache), cached: true };
+  return getFromCache(`user:${user_id}`)
 };
 
 export const setUserInCache = async (user: any, field: string = "_id") => {
-  if (!client) return;
   const identifier = user[field];
   if (!identifier) return;
-  await client.set(`user:${identifier}`, JSON.stringify(user), {
-    EX: 60 * 60 * 12,
-  });
+  return setInCache(`user:${identifier}`, user)
+};
+
+export const getFromCache = async (key: string) => {
+  if (!client) return null;
+  const value = await client.get(key);
+  if (!value) return null;
+  return { ...JSON.parse(value), cached: true };
+};
+
+export const setInCache = async (key: string, value: any) => {
+  if (!client) return;
+  return client.set(key, JSON.stringify(value), { EX: 60 * 60 * 12 });
 };
 
 // Loops all the cacheIdentifierFields and removes the user from cache

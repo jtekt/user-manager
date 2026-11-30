@@ -7,9 +7,12 @@ export const {
   OIDC_JWKS_URI = "",
   OIDC_IDENTIFIER_FIELD = "username",
   OIDC_TOKEN_IDENTIFIER_FIELD = "preferred_username",
+  OIDC_IDENTIFIER_CASE_INSENSITIVE = "",
   API_KEY_SERVICE_URL = "",
   API_KEY_IDENTIFIER_FIELD = "_id",
 } = process.env;
+
+export const oidcIdentifierCaseInsensitive = OIDC_IDENTIFIER_CASE_INSENSITIVE === "true";
 
 // Only used for login
 export const loginIdentifierFields = ["email_address", "username"];
