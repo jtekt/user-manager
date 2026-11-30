@@ -42,17 +42,17 @@ export const create_user = async (
     // MERGE on email_address if provided, otherwise on username
     const mergeKey = email_address ? "email_address" : "username";
     const mergeValue = email_address || username;
-    
+
     // TODO: allow additional labels via env var
     const query = `
-    MERGE (user:User:Employee {${mergeKey}: $merge_value})
-    
-    ON CREATE SET user += $user_properties
-    ON CREATE SET user._id = randomUUID()
-    ON CREATE SET user.creation_date = date()
-    
-    RETURN properties(user) as user
-    `;
+      MERGE (user:User:Employee {${mergeKey}: $merge_value})
+      
+      ON CREATE SET user += $user_properties
+      ON CREATE SET user._id = randomUUID()
+      ON CREATE SET user.creation_date = date()
+      
+      RETURN properties(user) as user
+      `;
     
     const user_properties: Record<string, any> = {
       password_hashed,
