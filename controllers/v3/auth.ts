@@ -1,7 +1,6 @@
 import createHttpError from "http-errors";
 import { compare_password } from "../../utils/passwords";
 import {
-  build_auth_user_query,
   get_auth_user,
   login_user_query,
   register_last_login,
@@ -23,12 +22,15 @@ import {
   OIDC_TOKEN_IDENTIFIER_FIELD,
   API_KEY_SERVICE_URL,
   API_KEY_IDENTIFIER_FIELD,
+  oidcIdentifierCaseInsensitive,
 } from "../../config";
 import axios from "axios";
 import createJwksClient from "jwks-rsa";
 import {
+  getFromCache,
   getUserFromCache,
   removeUserFromCache,
+  setInCache,
   setUserInCache,
 } from "../../cache";
 let jwksClient: ReturnType<typeof createJwksClient> | null = null;
@@ -74,7 +76,7 @@ export const login = async (
   try {
     // Input parsing
     const { username, email_address, email, identifier, password } = req.body;
-    const userIdentifier = (username || email_address || email || identifier)?.toLowerCase();
+    const userIdentifier = username || email_address || email || identifier;
 
     if (!userIdentifier) throw createHttpError(400, `Missing user identifier`);
     if (!password) throw createHttpError(400, `Missing password`);
@@ -139,15 +141,20 @@ const authenticateOidcToken = async (token: string, kid: string) => {
   if (!jwksClient) throw createHttpError(401, `OIDC not configured`);
 
   const key = await jwksClient.getSigningKey(kid);
-  const oidcUser = (await verify_token_oidc(token, key.getPublicKey())) as any;
+  const oidcUser = (await verify_token_oidc(token, key.getPublicKey()));
 
-  const oidcIdentifier = oidcUser[OIDC_TOKEN_IDENTIFIER_FIELD];
-  let user = await getUserFromCache(oidcIdentifier);
+  const oidcIdentifier = (oidcUser[OIDC_TOKEN_IDENTIFIER_FIELD] as string).toLowerCase();
+  const oidcCacheKey = `user:oidc:${oidcIdentifier}`;
+
+  let user = await getFromCache(oidcCacheKey);
+
   if (!user) {
-    const query = build_auth_user_query(OIDC_IDENTIFIER_FIELD);
+    const query = oidcIdentifierCaseInsensitive
+      ? `MATCH (user:User) WHERE lower(user.${OIDC_IDENTIFIER_FIELD}) = lower($identifier) RETURN properties(user) as user`
+      : `MATCH (user:User) WHERE user.${OIDC_IDENTIFIER_FIELD} = $identifier RETURN properties(user) as user`;
 
     user = await get_auth_user(query, { identifier: oidcIdentifier });
-    setUserInCache(user, OIDC_IDENTIFIER_FIELD);
+    setInCache(oidcCacheKey, user);
   }
 
   return user;
@@ -167,7 +174,10 @@ const authenticateApiKey = async (apiKey: string) => {
 
   let user = await getUserFromCache(user_id);
   if (!user) {
-    const query = build_auth_user_query(API_KEY_IDENTIFIER_FIELD);
+    const query = `
+      MATCH (user:User)
+      WHERE user.${API_KEY_IDENTIFIER_FIELD} = $identifier
+      RETURN properties(user) as user`;
     user = await get_auth_user(query, { identifier: user_id.toString() });
     setUserInCache(user, API_KEY_IDENTIFIER_FIELD);
   }

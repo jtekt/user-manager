@@ -35,24 +35,13 @@ export const create_user = async (
       throw createHttpError(400, error);
     }
 
-    const { password, display_name } = properties;
-    const email_address = properties.email_address;
-    const username = properties.username;
+    const { password, email_address, username, display_name } = properties;
 
     const password_hashed = await hash_password(password);
 
-    // MATCH on email_address if provided, otherwise on username
+    // MERGE on email_address if provided, otherwise on username
     const mergeKey = email_address ? "email_address" : "username";
     const mergeValue = email_address || username;
-
-    const existingUserQuery = `
-      MATCH (user:User:Employee)
-      WHERE lower(user.${mergeKey}) = lower($merge_value)
-      RETURN user`;
-
-    const { records: existingRecords } = await session.run(existingUserQuery, { merge_value: mergeValue });
-    if (existingRecords.length)
-      throw createHttpError(409, `User with ${mergeKey} '${mergeValue}' already exists`);
 
     const user_properties: Record<string, any> = {
       password_hashed,
@@ -63,14 +52,16 @@ export const create_user = async (
 
     // TODO: allow additional labels via env var
     const query = `
-      CREATE (user:User:Employee)
-      SET user += $user_properties
-      SET user._id = randomUUID()
-      SET user.creation_date = date()
+      MERGE (user:User:Employee {${mergeKey}: $merge_value})
+
+      ON CREATE SET user += $user_properties
+      ON CREATE SET user._id = randomUUID()
+      ON CREATE SET user.creation_date = date()
+
       RETURN properties(user) as user
       `;
 
-    const { records } = await session.run(query, { user_properties });
+    const { records } = await session.run(query, { user_properties, merge_value: mergeValue });
 
     const user = records[0].get("user");
     delete user.password_hashed;
@@ -141,7 +132,7 @@ export const get_users = async (req: Request, res: Response, next: NextFunction)
     throw createHttpError(400, `Filters cannot be arrays`);
 
   const identifiersQueryArgs = userQueryIdentifierFields
-    .map((f) => `lower(user.${f}) IN [id IN $identifiers | lower(id)]`)
+    .map((f) => `user.${f} IN $identifiers`)
     .join(" OR ");
 
   const identifiersQuery = `AND (${identifiersQueryArgs})`;
