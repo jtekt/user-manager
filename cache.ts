@@ -27,7 +27,7 @@ export const getUserFromCache = async (user_id: string) => {
 export const setUserInCache = async (user: any, field: string = "_id") => {
   const identifier = user[field];
   if (!identifier) return;
-  return setInCache(`user:${identifier}`, JSON.stringify(user))
+  return setInCache(`user:${identifier}`, user)
 };
 
 export const getFromCache = async (key: string) => {
