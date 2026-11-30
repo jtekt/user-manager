@@ -22,12 +22,15 @@ import {
   OIDC_TOKEN_IDENTIFIER_FIELD,
   API_KEY_SERVICE_URL,
   API_KEY_IDENTIFIER_FIELD,
+  oidcIdentifierCaseInsensitive,
 } from "../../config";
 import axios from "axios";
 import createJwksClient from "jwks-rsa";
 import {
+  getFromCache,
   getUserFromCache,
   removeUserFromCache,
+  setInCache,
   setUserInCache,
 } from "../../cache";
 let jwksClient: ReturnType<typeof createJwksClient> | null = null;
@@ -138,18 +141,27 @@ const authenticateOidcToken = async (token: string, kid: string) => {
   if (!jwksClient) throw createHttpError(401, `OIDC not configured`);
 
   const key = await jwksClient.getSigningKey(kid);
-  const oidcUser = (await verify_token_oidc(token, key.getPublicKey())) as any;
+  const oidcUser = await verify_token_oidc(token, key.getPublicKey());
 
-  const oidcIdentifier = oidcUser[OIDC_TOKEN_IDENTIFIER_FIELD];
-  let user = await getUserFromCache(oidcIdentifier);
+  let oidcIdentifier = oidcUser[OIDC_TOKEN_IDENTIFIER_FIELD];
+
+  if (oidcIdentifierCaseInsensitive) {
+    oidcIdentifier = oidcIdentifier.toLowerCase();
+  }
+
+  const oidcCacheKey = `user:oidc:${oidcIdentifier}`;
+
+  let user = await getFromCache(oidcCacheKey);
+
   if (!user) {
-    const query = `
-      MATCH (user:User)
-      WHERE user.${OIDC_IDENTIFIER_FIELD} = $identifier  
-      RETURN properties(user) as user`;
+    let query = `MATCH (user:User) WHERE user.${OIDC_IDENTIFIER_FIELD} = $identifier RETURN properties(user) as user`;
+
+    if (oidcIdentifierCaseInsensitive) {
+      query = `MATCH (user:User) WHERE lower(user.${OIDC_IDENTIFIER_FIELD}) = lower($identifier) RETURN properties(user) as user`;
+    }
 
     user = await get_auth_user(query, { identifier: oidcIdentifier });
-    setUserInCache(user, OIDC_IDENTIFIER_FIELD);
+    setInCache(oidcCacheKey, user);
   }
 
   return user;
