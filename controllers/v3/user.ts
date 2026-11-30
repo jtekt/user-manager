@@ -36,25 +36,23 @@ export const create_user = async (
     }
 
     const { password, display_name } = properties;
-    const email_address = properties.email_address?.toLowerCase();
-    const username = properties.username?.toLowerCase();
+    const email_address = properties.email_address;
+    const username = properties.username;
 
     const password_hashed = await hash_password(password);
 
-    // MERGE on email_address if provided, otherwise on username
+    // MATCH on email_address if provided, otherwise on username
     const mergeKey = email_address ? "email_address" : "username";
     const mergeValue = email_address || username;
 
-    // TODO: allow additional labels via env var
-    const query = `
-      MERGE (user:User:Employee {${mergeKey}: $merge_value})
+    const existingUserQuery = `
+      MATCH (user:User:Employee)
+      WHERE lower(user.${mergeKey}) = lower($merge_value)
+      RETURN user`;
 
-      ON CREATE SET user += $user_properties
-      ON CREATE SET user._id = randomUUID()
-      ON CREATE SET user.creation_date = date()
-
-      RETURN properties(user) as user
-      `;
+    const { records: existingRecords } = await session.run(existingUserQuery, { merge_value: mergeValue });
+    if (existingRecords.length)
+      throw createHttpError(409, `User with ${mergeKey} '${mergeValue}' already exists`);
 
     const user_properties: Record<string, any> = {
       password_hashed,
@@ -63,7 +61,16 @@ export const create_user = async (
     if (email_address) user_properties.email_address = email_address;
     if (username) user_properties.username = username;
 
-    const { records } = await session.run(query, { user_properties, merge_value: mergeValue });
+    // TODO: allow additional labels via env var
+    const query = `
+      CREATE (user:User:Employee)
+      SET user += $user_properties
+      SET user._id = randomUUID()
+      SET user.creation_date = date()
+      RETURN properties(user) as user
+      `;
+
+    const { records } = await session.run(query, { user_properties });
 
     const user = records[0].get("user");
     delete user.password_hashed;
@@ -287,11 +294,6 @@ export const patch_user = async (
     } catch (error: any) {
       throw createHttpError(400, error);
     }
-
-    if (properties.email_address)
-      properties.email_address = properties.email_address.toLowerCase();
-    if (properties.username)
-      properties.username = properties.username.toLowerCase();
 
     const query = `
       ${user_query}
