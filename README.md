@@ -76,6 +76,7 @@ Requests to `/v3/users` are authenticated with one of:
 | OIDC_JWKS_URI                           | JWKS URI of the OIDC provider; leave empty to disable OIDC authentication                    |                    |
 | OIDC_TOKEN_IDENTIFIER_FIELD             | OIDC token claim identifying the user                                                        | preferred_username |
 | OIDC_IDENTIFIER_FIELD                   | User property matched against that claim                                                     | username           |
+| OIDC_IDENTIFIER_CASE_INSENSITIVE        | Case-insensitive OIDC token claim matching. Enable when using OIDC provider that lowercases claims by default. | false |
 | API_KEY_SERVICE_URL                     | URL of the API key service; leave empty to disable API key authentication                    |                    |
 | API_KEY_IDENTIFIER_FIELD                | User property matched against the `user_id` returned by the API key service                  | _id                |
 | SMTP_HOST                               | SMTP server host for e-mails                                                                 |                    |
